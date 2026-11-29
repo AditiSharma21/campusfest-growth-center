@@ -7,7 +7,7 @@
 | Deliverable | Where |
 |---|---|
 | 3-slide strategy PDF | `RISA_Growth_APM_Slides.pdf` (source: `slides.html` + `render.py`) |
-| Working product (dashboard + campaign/task management + AI copilot) | Live demo: **`<add your Vercel URL here>`** · code: this repo |
+| Working product (dashboard + campaign/task management + AI copilot) | Live demo: **https://campusfest-growth-center-liard.vercel.app/** · code: https://github.com/AditiSharma21/campusfest-growth-center |
 | Model with formulas | `growth_model.xlsx` (also `model.py`, `ladder.py`) |
 | Tests | `npm test` (17 unit/integration tests) · `e2e_playwright.py` (browser workflow) |
 
@@ -96,84 +96,4 @@ Each bet has a leading indicator, scale/change/stop thresholds and a test design
 - **Execute** — the 5 ranked bets with owners/status/thresholds, kanban task board (drag-drop, edit, delete, filters), overdue flags, activity log of every change (copilot actions tagged).
 - **Data** — browse/edit/add/delete any source table row, edit target versions, edit projection assumptions and decision thresholds, import a whole workbook (same sheet names) or one table from CSV, export current data as .xlsx, backup/restore workspace, reset to original.
 
-**Persistence:** workspace (tasks, budgets, initiatives, assumptions, log) and any edited dataset are saved to IndexedDB on every change and survive reloads. With `VITE_SUPABASE_*` set, the workspace is also synced to a shared Supabase row (`supabase.sql`).
-
-### AI Growth Analyst & Copilot
-
-- **Grounded:** 17 tools run the *same engine functions* as the dashboard on the current in-app data (edits included): overview, campaign metrics, funnel, decision rules, time series, period comparison, leading indicators, data quality, tasks, initiatives, data dictionary, a generic `query_data` over all tables (filters, group-by, distinct counts, date buckets), and an exact `calculate` tool (the prompt forbids mental arithmetic).
-- **Honest about gaps:** the data dictionary lists what the data cannot answer (demographics, colleges of attendees, revenue/sponsorship, causal uplift, creative-level data, dates outside coverage); unknown fields and out-of-range dates return explicit errors the model must relay.
-- **Execution with confirmation:** `propose_*` tools never write. They render a card (with warnings, e.g. "allocations would exceed the approved budget"); only **Confirm** creates/updates the task, campaign or initiative, and the confirmation is passed back to the model on the next turn.
-- **Transparency:** every answer shows expandable chips with the exact tool inputs/outputs used.
-- **Follow-ups:** full conversation history (including tool results) is kept and persisted; Gemini thought signatures are replayed verbatim.
-- **Provider-agnostic:** OpenAI-compatible Chat Completions via `/api/chat` (Gemini default; Groq, OpenAI, OpenRouter allow-listed). Keys stay server-side.
-
-**Demo workflow (try in this order):**
-1. "Why did we miss the visitor goal? Separate evidence from assumptions."
-2. Follow-up: "Which of those campaigns should we cut, and where should the money go?"
-3. "Create a task for Arjun to cap Paid Social prospecting at ₹33k, due next Friday." → **Confirm** → Execute board shows it tagged *copilot*; Overview/Execute counts update.
-4. "What was the gender split of attendees?" → it says the data cannot answer and why.
-5. Drag the timeline to 15 Mar 2025 → "Were we on track?" (pre-event: show rate unobservable, projection flagged as assumption-based).
-6. Change data (Campaign drawer → log ₹10,000 spend on 18 Apr, or edit a row in Data) → ask "What is total spend now?" → new number.
-
-## Repository layout
-
-The project is intentionally flat so it can be uploaded through GitHub's web uploader. The only folder is `api/`, which Vercel requires for the serverless AI proxy (`api/chat.js`).
-
-| Files | Purpose |
-|---|---|
-| `engine.js`, `query.js` | Analytics engine (all business rules) and generic query/calculator |
-| `agent.js`, `tools.js`, `llmProxy.js`, `api/chat.js` | AI copilot: prompt + tool loop, 17 tools, server-side LLM proxy |
-| `App.jsx`, `Overview.jsx`, `Campaigns.jsx`, `Diagnose.jsx`, `Execute.jsx`, `Data.jsx`, `Copilot.jsx`, `ui.jsx`, `styles.css`, `main.jsx`, `index.html` | User interface |
-| `store.jsx`, `seed.js`, `normalize.js` | Persistence, simulated management seed, workbook importer |
-| `campusfest_2025.json`, `Attendee_Dataset.xlsx`, `build-data.mjs` | Original data (xlsx) and the converted copy the app loads |
-| `*.test.mjs`, `e2e_playwright.py` | Tests |
-| `growth_model.xlsx`, `model.py`, `ladder.py`, `slides.html`, `render.py`, `RISA_Growth_APM_Slides.pdf` | Model and slides |
-
-## 7. Setup
-
-```bash
-npm install
-cp .env.example .env        # add GEMINI_API_KEY (free: https://aistudio.google.com/apikey)
-npm run dev                 # http://localhost:5173  (/api/chat served by the same handler as Vercel)
-npm test                    # 17 tests vs pandas ground truth
-npm run build:data          # regenerate campusfest_2025.json from Attendee_Dataset.xlsx
-```
-
-**Deploy (Vercel):** push to GitHub → vercel.com → *Add New Project* → import repo (framework Vite auto-detected) → *Environment Variables*: `GEMINI_API_KEY` (and optionally `LLM_MODEL`, default `gemini-flash-latest`) → Deploy. Model names change over time; if the default is rejected, set `LLM_MODEL` to a current model from Google AI Studio or pick one in Copilot → Settings.
-
-**Push to GitHub:**
-```bash
-git init && git add . && git commit -m "CampusFest Growth Center"
-git branch -M main
-git remote add origin https://github.com/<your-username>/campusfest-growth-center.git
-git push -u origin main
-```
-
-**Slides:** `NAME="Aditi Sharma" python3 render.py` (needs Python Playwright + Chromium).
-
-## 8. Testing
-
-- `engine.test.mjs` — headline metrics, per-campaign attribution, dedupe counts, target switching, no leakage, decision rules, time-series sums, all matched to an independent pandas computation.
-- `query.test.mjs` — generic query layer, snapshot-aware status, unknown-field errors, calculator safety.
-- `agent.test.mjs` — full tool loop with a scripted model: read → calculate → propose → confirmation pending; thought signatures replayed; edited data flows into answers; budget-overrun warning.
-- `e2e_playwright.py` — in a real browser with `/api/chat` mocked: KPIs render, scrubber works, copilot proposal → Confirm → task on board → persists after reload.
-
-## 9. Tools used
-
-Claude (Anthropic) was used to analyse the data, build the model and write the code, slides and README; all numbers were verified against independent pandas calculations and automated tests. Libraries: React, Vite, Recharts, SheetJS (`xlsx` 0.18.5 from npm), idb-keyval; Playwright for rendering/tests; openpyxl + LibreOffice for the model workbook. Runtime LLM: Google Gemini via its OpenAI-compatible endpoint (free tier). Hosting: Vercel (free). Optional: Supabase (free).
-
-## 10. Known limitations
-
-- The live LLM could not be exercised from the build environment; the agent loop, tools and UI were tested with a scripted model. Answer quality depends on the model chosen; run the demo workflow after deploying.
-- Without Supabase, persistence is per browser (IndexedDB); a reviewer on another machine sees the seed state.
-- Attribution is single-touch and observational; per-campaign show rates are correlational. Elasticity, uplifts, pools and capacity are assumptions, not observations.
-- Pre-event projections use a flat run-rate and an assumed show rate; per-campaign allocated budgets, tasks and initiatives are simulated management data.
-- `xlsx` 0.18.5 (npm) has known advisories for untrusted files; imports are user-initiated and parsed client-side only.
-- Only campaign-day aggregates exist, so creative/ad-set analysis is impossible.
-
-## Sources
-
-- AISHE 2023-24 district college counts: Free Press Journal, "The AISHE Report: Institutional Network Of Higher Education"; Zee News, "50 districts, 30% of India's colleges".
-- Karnataka average enrolment per college (433): Deccan Herald, "Karnataka continues to record highest college density in India".
-- No-show benchmarks: PheedLoop Event Data Lab Report #05.
-- WhatsApp Business pricing in India: Meta developer docs and 2026 coverage (Telecomtalk, MyOperator).
+**
